@@ -3872,9 +3872,19 @@ export class ContractService {
           fee: tx.fee,
           networkPassphrase: this.network.networkPassphrase,
         });
-        operations.forEach((op) => newTx.addOperation(op as any));
-        const timeout = (tx as any).timeout || 30;
-        transactionToSimulate = newTx.setTimeout(timeout).build();
+        // tx.operations are parsed objects, not xdr.Operation, so they can't be
+        // re-added as they are. Rebuild each call from its host function and
+        // drop the stale address-credential auth from the first simulation, so
+        // this simulation records fresh source-account auth.
+        operations.forEach((op: any) => {
+          if (op.type !== "invokeHostFunction") {
+            throw new Error(`Unsupported operation type: ${op.type}`);
+          }
+          newTx.addOperation(
+            Operation.invokeHostFunction({ func: op.func, auth: [] }),
+          );
+        });
+        transactionToSimulate = newTx.setTimeout(30).build();
       } else {
       }
     } else {
