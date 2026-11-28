@@ -3856,12 +3856,16 @@ export class ContractService {
       this.network.networkPassphrase,
     );
 
-    // If sourceAddress is provided, rebuild the transaction with that source account
-    // This is needed when the depositor needs to sign auth entries (even if same as walletAddress)
-    // The transaction must be built with the depositor as the source for auth to be detected
+    // Always build the transaction with the signer's wallet as its source. The
+    // generated client has no publicKey, so its tx source is a placeholder; that
+    // turns the wallet's require_auth into a separate address-credential entry
+    // the wallet must sign, which failed with Error(Auth, InvalidAction). With
+    // the wallet as source, the auth is source-account auth, covered by the
+    // envelope signature.
+    const effectiveSource = sourceAddress || walletAddress;
     let transactionToSimulate = tx;
-    if (sourceAddress) {
-      const sourceAccount = await this.rpcServer.getAccount(sourceAddress);
+    if (effectiveSource) {
+      const sourceAccount = await this.rpcServer.getAccount(effectiveSource);
       const operations = tx.operations;
       if (operations && operations.length > 0) {
         const newTx = new TransactionBuilder(sourceAccount, {
